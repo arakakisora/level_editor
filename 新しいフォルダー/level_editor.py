@@ -1,33 +1,28 @@
-import bpy 
+import bpy
 import math
 import bpy_extras
-
 
 bl_info = {
     "name": "レベルエディタ",
     "author": "Taro Kamata",
     "version": (1, 0),
-    "blender": (4, 1, 0),  
+    "blender": (4, 1, 0),
     "location": "",
     "description": "レベルエディタ",
     "warning": "",
-    "support": "COMMUNITY",  
+    "support": "COMMUNITY",
     "wiki_url": "",
     "tracker_url": "",
     "category": "Object"
 }
 
-
-
-
 # メニュー項目の描画
-def draw_menu_manual(selfe,context):
+def draw_menu_manual(selfe, context):
     #self : 呼び出し元のクラスインスタンス。C++でいうthisポインタ
     #context :カーソルを合わせた時のポップアップのカスタマイズなどに使用
 
     #トップバーの「エディターメニュー  」に項目（オペレーター）を追加
-    selfe.layout.operator("wm.url_open_preset",text="Manual",icon='HELP')
-
+    selfe.layout.operator("wm.url_open_preset", text="Manual", icon='HELP')
 
 # トップバーの拡張メニュー
 class TOPBAR_MT_my_menu(bpy.types.Menu):
@@ -41,25 +36,21 @@ class TOPBAR_MT_my_menu(bpy.types.Menu):
     # サブメニューの描画
     def draw(self, context):
         # トップバーの「エディターメニュー」に項目（オペレータ）を追加
-        self.layout.operator("wm.url_open_preset",
-                             text="Manual", icon='HELP')
-         
+        self.layout.operator("wm.url_open_preset", text="Manual", icon='HELP')
+
         self.layout.operator(MYADDON_OT_stretch_vertex.bl_idname,
                              text=MYADDON_OT_stretch_vertex.bl_label)
-        
+
         self.layout.operator(MYADDON_OT_create_ico_sphere.bl_idname,
-                     text=MYADDON_OT_create_ico_sphere.bl_label)
-        
+                             text=MYADDON_OT_create_ico_sphere.bl_label)
+
         self.layout.operator(MYADDON_OT_export_scene.bl_idname,
-                     text=MYADDON_OT_export_scene.bl_label)
-        
-        
+                             text=MYADDON_OT_export_scene.bl_label)
 
     # 既存のメニューにサブメニューを追加
     def submenu(self, context):
         # ID指定でサブメニューを追加
         self.layout.menu(TOPBAR_MT_my_menu.bl_idname)
-
 
 # オペレータ 頂点を伸ばす
 class MYADDON_OT_stretch_vertex(bpy.types.Operator):
@@ -89,120 +80,139 @@ class MYADDON_OT_create_ico_sphere(bpy.types.Operator):
         print("ICO球を生成しました。")
         return {'FINISHED'}
 
-
-#オペレーターシーンの出力
-class MYADDON_OT_export_scene(bpy.types.Operator,bpy_extras.io_utils.ExportHelper):
+# オペレーターシーンの出力
+class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelper):
     bl_idname = "myaddon.myaddon_ot_export_scene"
     bl_label = "シーン出力"
     bl_description = "シーン情報をExportします"
 
-    filename_ext=".scene"
-
+    filename_ext = ".scene"
 
     def export(self):
         """ファイルに出力"""
-
         print("シーン情報出力開始... %r" % self.filepath)
 
-         # ファイルをテキスト形式で書き出し用にオープン
-         # スコープを抜けると自動的にクローズされる
+        # ファイルをテキスト形式で書き出し用にオープン
+        # スコープを抜けると自動的にクローズされる
         with open(self.filepath, "wt") as file:
+            # ファイルに文字列を書き込む
+            file.write("SCENE")
 
-         # ファイルに文字列を書き込む
-         file.write("SCENE")
+            for object in bpy.context.scene.objects:
+                if (object.parent):
+                    continue
+                self.parse_scene_recursive(file, object, 0)
 
-         for object in bpy.context.scene.objects:
-             if(object.parent):
-                 continue
-             self.parse_scene_recursive(file,object,0)
-          
-
-       
     def parse_scene_recursive(self, file, object, level):
-       """シーン解析用再帰関数"""
+        """シーン解析用再帰関数"""
 
-       indent=''
-       for i in range(level):
-           indent += "\t"
+        indent = ''
+        for i in range(level):
+            indent += "\t"
+
+        # オブジェクト名書き込み
+        self.write_and_print(file, indent + object.type)
+
+        trans, rot, scale = object.matrix_local.decompose()
+        # 回転を Quaternion から Euler（3軸での回転角）に変換
+        rot = rot.to_euler()
+        # ラジアンから度数法に変換
+        rot.x = math.degrees(rot.x)
+        rot.y = math.degrees(rot.y)
+        rot.z = math.degrees(rot.z)
         
-       # オブジェクト名書き込み
-       self.write_and_print(file, indent+object.type + " - " + object.name)
-
-       trans, rot, scale = object.matrix_local.decompose()
-       # 回転を Quaternion から Euler（3軸での回転角）に変換
-       rot = rot.to_euler()
-       # ラジアンから度数法に変換
-       rot.x = math.degrees(rot.x)
-       rot.y = math.degrees(rot.y)
-       rot.z = math.degrees(rot.z)
-
-       # トランスフォーム情報を表示
-       self.write_and_print(file, indent+"Trans(%f,%f,%f)" % (trans.x, trans.y, trans.z))
-       self.write_and_print(file, indent+"Rot(%f,%f,%f)" % (rot.x, rot.y, rot.z))
-       self.write_and_print(file, indent+"Scale(%f,%f,%f)" % (scale.x, scale.y, scale.z))
-       self.write_and_print(file, '')
        
-       for child in object.children:
-           self.parse_scene_recursive(file,child,level+1)
-    
-    
+        # トランスフォーム情報を表示
+        self.write_and_print(file, indent + "T(%f,%f,%f)" % (trans.x, trans.y, trans.z))
+        self.write_and_print(file, indent + "R(%f,%f,%f)" % (rot.x, rot.y, rot.z))
+        self.write_and_print(file, indent + "S(%f,%f,%f)" % (scale.x, scale.y, scale.z))
+       #カスタムプロパティ’file_name’
+        if"file_name" in object:
+            self.write_and_print(file,indent+"N %s"%object["file_name"])
+        
+        self.write_and_print(file,indent+'END')
+        self.write_and_print(file, '')
    
+        for child in object.children:
+            self.parse_scene_recursive(file, child, level + 1)
 
-
-
-    def write_and_print(self,file,str):
+    def write_and_print(self, file, str):
         print(str)
-
         file.write(str)
         file.write('\n')
 
+    def execute(self, context):
+        print("シーン情報をExportします")
+
+        # シーン内の全オブジェクトについて
+        for object in bpy.context.scene.objects:
+            print(object.type + " - " + object.name)
+            # ローカルトランスフォーム行列から平行移動、回転、スケール
+            # 型は、Vector,Quaternion,Vector
+            trans, rot, scale = object.matrix_local.decompose()
+            # 回転をQuternionからEulerに変換
+            rot = rot.to_euler()
+            # ラジアンから度数法に変換
+            rot.x = math.degrees(rot.x)
+            rot.y = math.degrees(rot.y)
+            rot.z = math.degrees(rot.z)
+            # トランスフォーム情報を表示
+            print("Trans(%f,%f,%f)" % (trans.x, trans.y, trans.z))
+            print("Rot(%f,%f,%f)" % (rot.x, rot.y, rot.z))
+            print("Scale(%f,%f,%f)" % (scale.x, scale.y, scale.z))
+
+            # 親オブジェクトの名前を表示
+            if object.parent:
+                print("Parent:" + object.parent.name)
+
+            print()
+
+        self.export()
+
+        print("シーン情報をExportしました")
+        self.report({'INFO'}, "シーン情報をExportしました")
+
+        return {'FINISHED'}
+
+
+class OBJECT_PT_file_name(bpy.types.Panel):
+    """オブジェトのファイルネームパネル"""
+    bl_idname="OBJECT_PT_file_name"
+    bl_label="FileName"
+    bl_space_type="PROPERTIES"
+    bl_region_type="WINDOW"
+    bl_context="object"
+    #サブメニューの描画
+    def draw(self,context):
+        #ぱねるに項目を追加
+       # パネルに項目を追加
+        if "file_name" in context.object:
+            # 既にプロパティがあれば、プロパティを表示
+            self.layout.prop(context.object, '["file_name"]', text=self.bl_label)
+        else:
+            #プロパティがなければ、プロパティ追加ボタンを表示
+            self.layout.operator(MYADDON_OT_add_filename.bl_idname)
+        
+# オペレータ カスタムプロパティ ['file_name'] 追加
+class MYADDON_OT_add_filename(bpy.types.Operator):
+    bl_idname = "myaddon.myaddon_ot_add_filename"
+    bl_label = "FileName 追加"
+    bl_description = "['file_name']カスタムプロパティを追加します"
+    bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
+        # ['file_name']カスタムプロパティを追加
+        context.object["file_name"] = ""
+        return {"FINISHED"}        
 
-     print("シーン情報をExportします")
-
-     # シーン内の全オブジェクトについて
-     for object in bpy.context.scene.objects:
-        print(object.type + " - " + object.name)
-        #ローカルトランスフォーム行列から平行移動、回転、スケール
-        #型は、Vector,Quaternion,Vector
-        trans,rot,scale=object.matrix_local.decompose()
-        #回転をQuternionからEulerに変換
-        rot=rot.to_euler()
-        #ラジアンから度数法に変換
-        rot.x=math.degrees(rot.x)
-        rot.y=math.degrees(rot.y)
-        rot.z=math.degrees(rot.z)
-        # トランスフォーム情報を表示
-        print("Trans(%f,%f,%f)" % (trans.x, trans.y, trans.z))
-        print("Rot(%f,%f,%f)"   % (rot.x,   rot.y,   rot.z))
-        print("Scale(%f,%f,%f)" % (scale.x, scale.y, scale.z))
-
-        # 親オブジェクトの名前を表示
-        if object.parent:
-            print("Parent:" + object.parent.name)
-
-        print()
-       
-       
-
-     self.export()
-
-     print("シーン情報をExportしました")
-     self.report({'INFO'}, "シーン情報をExportしました")
-
-     return {'FINISHED'}
-    
-    
-
-classes=(
-MYADDON_OT_stretch_vertex,
-MYADDON_OT_create_ico_sphere,
-TOPBAR_MT_my_menu,
-MYADDON_OT_export_scene,
-
+classes = (
+    MYADDON_OT_stretch_vertex,
+    MYADDON_OT_create_ico_sphere,
+    TOPBAR_MT_my_menu,
+    MYADDON_OT_export_scene,
+    MYADDON_OT_add_filename,
+    OBJECT_PT_file_name,
 )
-
 
 # アドオン有効化時コールバック
 def register():
@@ -224,6 +234,6 @@ def unregister():
     for cls in classes:
         bpy.utils.unregister_class(cls)
     print("レベルエディタが無効化されました。")
-    
-if __name__=="__main__":
+
+if __name__ == "__main__":
     register()
