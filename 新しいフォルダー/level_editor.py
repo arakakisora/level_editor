@@ -4,6 +4,7 @@ import bpy_extras
 import gpu
 import gpu_extras.batch
 import copy
+import mathutils
 
 bl_info = {
     "name": "レベルエディタ",
@@ -49,11 +50,13 @@ class TOPBAR_MT_my_menu(bpy.types.Menu):
 
         self.layout.operator(MYADDON_OT_export_scene.bl_idname,
                              text=MYADDON_OT_export_scene.bl_label)
-
+        
+        
     # 既存のメニューにサブメニューを追加
     def submenu(self, context):
         # ID指定でサブメニューを追加
         self.layout.menu(TOPBAR_MT_my_menu.bl_idname)
+        
 
 # オペレータ 頂点を伸ばす
 class MYADDON_OT_stretch_vertex(bpy.types.Operator):
@@ -130,10 +133,22 @@ class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelp
         self.write_and_print(file, indent + "R(%f,%f,%f)" % (rot.x, rot.y, rot.z))
         self.write_and_print(file, indent + "S(%f,%f,%f)" % (scale.x, scale.y, scale.z))
        #カスタムプロパティ’file_name’
-        if"file_name" in object:
-            self.write_and_print(file,indent+"N %s"%object["file_name"])
-        
-        self.write_and_print(file,indent+'END')
+        if "file_name" in object:
+            self.write_and_print(file, indent + "N %s" % object["file_name"])
+       #カスタムプロパティ'collider'
+        if "collider" in object:
+            self.write_and_print(file, indent + "C %s" % object["collider"])
+            temp_str = indent + "CC %f,%f,%f"
+            temp_str %= (object["collider_center"][0],
+                         object["collider_center"][1],
+                         object["collider_center"][2])
+            self.write_and_print(file, temp_str)
+            temp_str = indent + "CS %f,%f,%f"
+            temp_str %= (object["collider_size"][0],
+                         object["collider_size"][1],
+                         object["collider_size"][2])
+            self.write_and_print(file, temp_str)
+        self.write_and_print(file, indent + 'END')
         self.write_and_print(file, '')
    
         for child in object.children:
@@ -195,6 +210,27 @@ class OBJECT_PT_file_name(bpy.types.Panel):
         else:
             #プロパティがなければ、プロパティ追加ボタンを表示
             self.layout.operator(MYADDON_OT_add_filename.bl_idname)
+            
+#パネル　コライダー 
+class OBJECT_PT_collider(bpy.types.Panel):
+    """オブジェクトのコライダーパネル"""
+    bl_idname = "OBJECT_PT_collider"
+    bl_label = "Collider"
+    bl_space_type = "PROPERTIES"
+    bl_region_type = "WINDOW"
+    bl_context = "object"
+
+    # サブメニューの描画
+    def draw(self, context):
+        # パネルに項目を追加
+        if "collider" in context.object:
+            # 既にプロパティがあれば、プロパティを表示
+            self.layout.prop(context.object, '["collider"]', text="Type")
+            self.layout.prop(context.object, '["collider_center"]', text="Center")
+            self.layout.prop(context.object, '["collider_size"]', text="Size")
+        else:
+            # プロパティがなければ、プロパティ追加ボタンを表示
+            self.layout.operator(MYADDON_OT_add_collider.bl_idname)           
         
 # オペレータ カスタムプロパティ ['file_name'] 追加
 class MYADDON_OT_add_filename(bpy.types.Operator):
@@ -208,6 +244,22 @@ class MYADDON_OT_add_filename(bpy.types.Operator):
         context.object["file_name"] = ""
         return {"FINISHED"}        
 
+
+#オペレターカスタムプロパティ['collider']を追加
+class MYADDON_OT_add_collider(bpy.types.Operator):
+    bl_idname = "myaddon.myaddon_ot_add_collider"
+    bl_label = "Collider 追加"
+    bl_description = "['collider']カスタムプロパティを追加します"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        # ['collider']カスタムプロパティを追加
+        context.object["collider"] = "BOX"
+        context.object["collider_center"] = mathutils.Vector((0.0, 0.0, 0.0))
+        context.object["collider_size"] = mathutils.Vector((2.0, 2.0, 2.0))
+        return {"FINISHED"}
+
+# 3Dビューにコライダーを描画するクラス
 class DrawCollider:
     """3Dビューにコライダーを描画するクラス"""
     handle = None
@@ -233,13 +285,32 @@ class DrawCollider:
         
         #現在シーンのオブジェクトを走査
         for object in bpy.context.scene.objects:
-            start=len(vertices["pos"])
+            
+            # オブジェクトがコライダーを持っていない場合はスキップ
+            if "collider" not in object:
+                continue
+            
+            #中心点、サイズを変数宣言
+            center = mathutils.Vector((0.0, 0.0, 0.0))
+            size = mathutils.Vector((2.0, 2.0, 2.0))
+            #プロパティから値を取得
+            center[0] = object["collider_center"][0]
+            center[1] = object["collider_center"][1]
+            center[2] = object["collider_center"][2]
+            size[0] = object["collider_size"][0]
+            size[1] = object["collider_size"][1]
+            size[2] = object["collider_size"][2]
+
+            #追加前の頂点数
+            start = len(vertices["pos"])
             for offset in offsets:
                 # オフセットを適用して頂点座標を計算
-                pos=copy.copy(object.location)
+                pos=copy.copy(center)
                 pos.x += offset[0] * size[0]
                 pos.y += offset[1] * size[1]
                 pos.z += offset[2] * size[2]
+                #ローカル座標をワールド座標に変換
+                pos = object.matrix_world @ pos
                 # 頂点データに追加
                 vertices["pos"].append(pos)
             
@@ -278,6 +349,8 @@ classes = (
     MYADDON_OT_export_scene,
     MYADDON_OT_add_filename,
     OBJECT_PT_file_name,
+    OBJECT_PT_collider,
+    MYADDON_OT_add_collider
 )
 
 # アドオン有効化時コールバック
