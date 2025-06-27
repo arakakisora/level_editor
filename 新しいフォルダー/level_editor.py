@@ -1,6 +1,9 @@
 import bpy
 import math
 import bpy_extras
+import gpu
+import gpu_extras.batch
+import copy
 
 bl_info = {
     "name": "レベルエディタ",
@@ -205,6 +208,69 @@ class MYADDON_OT_add_filename(bpy.types.Operator):
         context.object["file_name"] = ""
         return {"FINISHED"}        
 
+class DrawCollider:
+    """3Dビューにコライダーを描画するクラス"""
+    handle = None
+
+    def draw_collider():
+    
+       # 各頂点の、オブジェクト中心からのオフセット
+        offsets = [
+            [-0.5, -0.5, -0.5],  # 左下前
+            [+0.5, -0.5, -0.5],  # 右下前
+            [-0.5, +0.5, -0.5],  # 左上前
+            [+0.5, +0.5, -0.5],  # 右上前
+            [-0.5, -0.5, +0.5],  # 左下奥
+            [+0.5, -0.5, +0.5],  # 右下奥
+            [-0.5, +0.5, +0.5],  # 左上奥
+            [+0.5, +0.5, +0.5],  # 右上奥
+        ]   
+        size=[2,2,2]
+        # 頂点データ
+        vertices = {"pos": []}
+        # インデックスデータ（タプル形式）
+        indices = []
+        
+        #現在シーンのオブジェクトを走査
+        for object in bpy.context.scene.objects:
+            start=len(vertices["pos"])
+            for offset in offsets:
+                # オフセットを適用して頂点座標を計算
+                pos=copy.copy(object.location)
+                pos.x += offset[0] * size[0]
+                pos.y += offset[1] * size[1]
+                pos.z += offset[2] * size[2]
+                # 頂点データに追加
+                vertices["pos"].append(pos)
+            
+                # 前面を構成する辺の頂点インデックス
+                indices.append([start + 0, start + 1])
+                indices.append([start + 2, start + 3])
+                indices.append([start + 0, start + 2])
+                indices.append([start + 1, start + 3])
+
+                # 奥面を構成する辺の頂点インデックス
+                indices.append([start + 4, start + 5])
+                indices.append([start + 6, start + 7])
+                indices.append([start + 4, start + 6])
+                indices.append([start + 5, start + 7])
+
+                # 手前と奥を繋ぐ辺の頂点インデックス
+                indices.append([start + 0, start + 4])
+                indices.append([start + 1, start + 5])
+                indices.append([start + 2, start + 6])
+                indices.append([start + 3, start + 7])
+        
+        # シェーダ取得（4.1対応）
+        shader = gpu.shader.from_builtin("UNIFORM_COLOR")
+        # バッチ生成
+        batch = gpu_extras.batch.batch_for_shader(shader, "LINES", vertices, indices=indices)
+        # シェーダ設定と描画
+        color=[0.5, 1.0, 1.0, 1.0]
+        shader.bind()
+        shader.uniform_float("color", color)  # 水色
+        batch.draw(shader)
+
 classes = (
     MYADDON_OT_stretch_vertex,
     MYADDON_OT_create_ico_sphere,
@@ -218,19 +284,19 @@ classes = (
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
-    try:
-        bpy.types.TOPBAR_MT_editor_menus.remove(TOPBAR_MT_my_menu.submenu)
-    except:
-        pass
+        
     bpy.types.TOPBAR_MT_editor_menus.append(TOPBAR_MT_my_menu.submenu)
+    #3Dビューに描画関数を追加
+    DrawCollider.handle = bpy.types.SpaceView3D.draw_handler_add(DrawCollider.draw_collider, (), "WINDOW", "POST_VIEW")
+    
     print("レベルエディタが有効化されました。")
 
 # アドオン無効化時コールバック
 def unregister():
-    try:
-        bpy.types.TOPBAR_MT_editor_menus.remove(TOPBAR_MT_my_menu.submenu)
-    except:
-        pass
+   
+    bpy.types.TOPBAR_MT_editor_menus.remove(TOPBAR_MT_my_menu.submenu)
+    bpy.types.SpaceView3D.draw_handler_remove(DrawCollider.handle,"WINDOW")
+   
     for cls in classes:
         bpy.utils.unregister_class(cls)
     print("レベルエディタが無効化されました。")
