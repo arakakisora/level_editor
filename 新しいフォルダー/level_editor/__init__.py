@@ -21,6 +21,8 @@ bl_info = {
     "category": "Object"
 }
 
+from .stretch_vertex import MYADDON_OT_stretch_vertex
+
 # メニュー項目の描画
 def draw_menu_manual(selfe, context):
     #self : 呼び出し元のクラスインスタンス。C++でいうthisポインタ
@@ -59,20 +61,7 @@ class TOPBAR_MT_my_menu(bpy.types.Menu):
         self.layout.menu(TOPBAR_MT_my_menu.bl_idname)
         
 
-# オペレータ 頂点を伸ばす
-class MYADDON_OT_stretch_vertex(bpy.types.Operator):
-    bl_idname = "myaddon.myaddon_ot_stretch_vertex"
-    bl_label = "頂点を伸ばす"
-    bl_description = "頂点座標を引っ張って伸ばします"
-    # リドゥ、アンドゥ可能オプション
-    bl_options = {'REGISTER', 'UNDO'}
 
-    # メニューを実行したときに呼ばれるコールバック関数
-    def execute(self, context):
-        bpy.data.objects["Cube"].data.vertices[0].co.x += 1.0
-        print("頂点を伸ばしました。")
-        # オペレータの命令終了を通知
-        return {'FINISHED'}
 
 # オペレーター ICO球生成
 class MYADDON_OT_create_ico_sphere(bpy.types.Operator):
