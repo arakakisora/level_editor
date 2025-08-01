@@ -29,6 +29,10 @@ from .disabled import (
     MYADDON_OT_add_disabled_flag,
     OBJECT_PT_add_disabled_flag
 )
+from .spawn import(
+    MYADDON_OT_spawn_import_symbol,
+    MYADDON_OT_spawn_create_symbol
+) 
 
 # メニュー項目の描画
 def draw_menu_manual(selfe, context):
@@ -50,6 +54,8 @@ classes = (
     MYADDON_OT_add_collider,
     MYADDON_OT_add_disabled_flag,
     OBJECT_PT_add_disabled_flag,
+    MYADDON_OT_spawn_import_symbol,
+    MYADDON_OT_spawn_create_symbol,
     
 )
 

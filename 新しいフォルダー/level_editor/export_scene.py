@@ -50,7 +50,14 @@ class MYADDON_OT_export_scene(bpy.types.Operator, bpy_extras.io_utils.ExportHelp
         #シーンのオブジェクト1個分のjSONオブジェクトを生成
         json_object= dict()
         #オブジェクトの種類
-        json_object["type"] = object.type
+      
+        if"type"in object:
+            #カスタムプロパティ'type'があれば登録
+            json_object["type"] = object["type"]
+        else:
+            #カスタムプロパティ'type'がなければ、オブジェクトの種類を登録
+            json_object["type"] = object.type   
+        
         #オブジェクトの名前
         json_object["name"] = object.name
         
