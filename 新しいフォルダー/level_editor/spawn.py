@@ -72,10 +72,10 @@ class MYADDON_OT_spawn_create_symbol(bpy.types.Operator):
     bl_label = "出現ポイントシンボルの作成"
     bl_description = "出現ポイントのシンボルを配置します"
     bl_options = {'REGISTER', 'UNDO'}
-    object_name = "PlayerSpawn"
+    object_name = "SpawnPointSymbol"
 
     #プロパティ
-    type = bpy.props.StringProperty(name="Type", default="Player")
+    type: bpy.props.StringProperty(name="Type", default="Player")
 
     def execute(self, context):
        #読み込み済みのコピー元オブジェクトを検索

@@ -31,7 +31,9 @@ from .disabled import (
 )
 from .spawn import(
     MYADDON_OT_spawn_import_symbol,
-    MYADDON_OT_spawn_create_symbol
+    MYADDON_OT_spawn_create_symbol,
+    MYADDON_OT_spawn_create_player_symbol,
+    MYADDON_OT_spawn_create_enemy_symbol
 ) 
 
 # メニュー項目の描画
@@ -56,6 +58,8 @@ classes = (
     OBJECT_PT_add_disabled_flag,
     MYADDON_OT_spawn_import_symbol,
     MYADDON_OT_spawn_create_symbol,
+    MYADDON_OT_spawn_create_player_symbol,
+    MYADDON_OT_spawn_create_enemy_symbol,
     
 )
 
